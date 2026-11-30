@@ -8,58 +8,121 @@ require_once __DIR__ . '/../src/Inventory/StockService.php';
 use StokAman\Config\Database;
 use StokAman\Inventory\StockService;
 
-function assertTrue(bool $condition, string $message): void
+$passed = 0;
+$total = 0;
+
+function runTest(string $testName, callable $fn): void
 {
-    if (!$condition) {
-        fwrite(STDERR, "[FAIL] {$message}\n");
+    global $passed, $total;
+    $total++;
+    try {
+        $fn();
+        $passed++;
+        echo "[PASS] ({$total}) {$testName}\n";
+    } catch (Throwable $e) {
+        fwrite(STDERR, "[FAIL] ({$total}) {$testName}: {$e->getMessage()}\n");
         exit(1);
     }
-    echo "[PASS] {$message}\n";
+}
+
+function assertCondition(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
 }
 
 $pdo = Database::getConnection();
 $stockService = new StockService($pdo);
 
-// 1. Pastikan user admin seed ada di database
-$stmtAdmin = $pdo->prepare('SELECT id, username FROM users WHERE username = :u LIMIT 1');
-$stmtAdmin->execute(['u' => 'admin']);
-$adminRow = $stmtAdmin->fetch();
-assertTrue(is_array($adminRow) && $adminRow['username'] === 'admin', 'User seed admin tersedia di database');
+// Test 1: Koneksi Database & Data Seed Awal
+runTest('testDatabaseConnectionAndSeedAdmin', function () use ($pdo) {
+    $stmt = $pdo->prepare('SELECT id, username FROM users WHERE username = :u LIMIT 1');
+    $stmt->execute(['u' => 'admin']);
+    $admin = $stmt->fetch();
+    assertCondition(is_array($admin) && $admin['username'] === 'admin', 'User seed admin tidak ditemukan di database.');
+});
 
-// 2. Siapkan SKU khusus testing agar data utama tidak terganggu
-$testSku = 'SKU-TEST-FIFO';
+// Bersihkan & siapkan produk uji YUMMIOU Keychain
+$testSku = 'YMO-KC-TEST-01';
 $pdo->prepare('DELETE FROM products WHERE sku = :sku')->execute(['sku' => $testSku]);
 $pdo->prepare('INSERT INTO products (sku, name, min_stock) VALUES (:sku, :name, :min)')
-    ->execute(['sku' => $testSku, 'name' => 'Produk Uji FIFO', 'min' => 3]);
+    ->execute(['sku' => $testSku, 'name' => 'Keychain Acrylic Yummiou Uji', 'min' => 4]);
 
-// 3. Test Barang Masuk 2 Batch berbeda (Batch Lama & Batch Baru)
-$in1 = $stockService->recordStockIn($testSku, 5, 'BATCH-OLD', 10000.0, 'Batch pertama');
-assertTrue((int) $in1['stock_after'] === 5, 'Barang masuk Batch-1 menambah stok menjadi 5');
+// Test 2: Aturan Bisnis 3 - Keunikan SKU / Kode Barcode
+runTest('testUniqueSkuBarcodeConstraint', function () use ($pdo, $testSku) {
+    $duplicateBlocked = false;
+    try {
+        $pdo->prepare('INSERT INTO products (sku, name, min_stock) VALUES (:sku, :name, :min)')
+            ->execute(['sku' => $testSku, 'name' => 'Keychain Duplikat', 'min' => 2]);
+    } catch (PDOException $e) {
+        $duplicateBlocked = true;
+    }
+    assertCondition($duplicateBlocked, 'Database mengizinkan SKU duplikat padahal harus unik.');
+});
 
-$in2 = $stockService->recordStockIn($testSku, 10, 'BATCH-NEW', 12000.0, 'Batch kedua');
-assertTrue((int) $in2['stock_after'] === 15, 'Barang masuk Batch-2 menambah stok menjadi 15');
+// Test 3: Aturan Bisnis 2 - Akumulasi Stok Otomatis dari Transaksi Masuk
+runTest('testAutomaticStockAccumulationFromBatches', function () use ($stockService, $testSku) {
+    $in1 = $stockService->recordStockIn(
+        $testSku,
+        5,
+        'YMO-BATCH-OLD',
+        8000.0,
+        'Produksi Batch Lama',
+        '2026-11-01 09:00:00'
+    );
+    assertCondition((int) $in1['stock_after'] === 5, 'Stok setelah batch 1 harus 5.');
 
-// 4. Test Barang Keluar 7 unit -> harus menghabiskan 5 dari BATCH-OLD dulu, lalu 2 dari BATCH-NEW (FIFO)
-$out1 = $stockService->recordStockOut($testSku, 7, 'Uji keluar FIFO');
-assertTrue((int) $out1['stock_after'] === 8, 'Barang keluar 7 unit menyisakan stok 8');
-assertTrue(
-    count($out1['fifo_batches']) === 2
-    && $out1['fifo_batches'][0]['batch_code'] === 'BATCH-OLD'
-    && (int) $out1['fifo_batches'][0]['qty_taken'] === 5
-    && $out1['fifo_batches'][1]['batch_code'] === 'BATCH-NEW'
-    && (int) $out1['fifo_batches'][1]['qty_taken'] === 2,
-    'Alokasi FIFO mengambil stok dari batch terlama (BATCH-OLD) lebih dulu'
-);
+    $in2 = $stockService->recordStockIn(
+        $testSku,
+        10,
+        'YMO-BATCH-NEW',
+        8500.0,
+        'Produksi Batch Baru',
+        '2026-11-05 10:00:00'
+    );
+    assertCondition((int) $in2['stock_after'] === 15, 'Stok akumulasi setelah batch 2 harus 15.');
+});
 
-// 5. Test Proteksi Stok Tidak Boleh Minus (sisa 8, coba keluarkan 20)
-$blocked = false;
-try {
-    $stockService->recordStockOut($testSku, 20, 'Uji melebihi stok');
-} catch (RuntimeException $e) {
-    $blocked = true;
-}
-assertTrue($blocked, 'Transaksi keluar melebihi sisa stok ditolak (anti-minus)');
+// Test 4: Aturan Bisnis 4 - Pengeluaran Barang (Scan Kasir) Menggunakan Metode FIFO
+runTest('testFifoBatchDeductionByReceivedDate', function () use ($stockService, $testSku) {
+    $out = $stockService->recordStockOut($testSku, 7, 'Scan kasir Yummiou #001');
+    assertCondition((int) $out['stock_after'] === 8, 'Sisa stok setelah keluar 7 harus 8.');
+    assertCondition(count($out['fifo_batches']) === 2, 'Harus memotong dari 2 batch secara berurutan.');
+    assertCondition(
+        $out['fifo_batches'][0]['batch_code'] === 'YMO-BATCH-OLD'
+        && (int) $out['fifo_batches'][0]['qty_taken'] === 5
+        && (int) $out['fifo_batches'][0]['batch_remaining_after'] === 0,
+        'Batch terlama (YMO-BATCH-OLD) harus dihabiskan lebih dulu (5 unit).'
+    );
+    assertCondition(
+        $out['fifo_batches'][1]['batch_code'] === 'YMO-BATCH-NEW'
+        && (int) $out['fifo_batches'][1]['qty_taken'] === 2
+        && (int) $out['fifo_batches'][1]['batch_remaining_after'] === 8,
+        'Kekurangan 2 unit harus diambil dari batch berikutnya (YMO-BATCH-NEW).'
+    );
+});
+
+// Test 5: Aturan Bisnis 1 - Stok Tidak Boleh Negatif (Anti-Minus)
+runTest('testPreventNegativeStockOnOverScan', function () use ($stockService, $testSku) {
+    $blocked = false;
+    try {
+        $stockService->recordStockOut($testSku, 20, 'Uji scan melebihi stok');
+    } catch (RuntimeException $e) {
+        $blocked = true;
+    }
+    assertCondition($blocked, 'Transaksi keluar melebihi sisa stok (8) harus ditolak.');
+});
+
+// Test 6: Peringatan Stok Minimum Terdeteksi Otomatis
+runTest('testLowStockWarningFlag', function () use ($stockService, $testSku) {
+    // Sisa stok 8, min_stock 4 -> keluarkan 5 unit sehingga sisa 3 (<= 4)
+    $out = $stockService->recordStockOut($testSku, 5, 'Scan kasir Yummiou #002');
+    assertCondition((int) $out['stock_after'] === 3, 'Sisa stok harus 3.');
+    assertCondition($out['is_low_stock'] === true, 'Flag is_low_stock harus bernilai true saat stok <= min_stock.');
+});
 
 // Bersihkan data uji
 $pdo->prepare('DELETE FROM products WHERE sku = :sku')->execute(['sku' => $testSku]);
-echo "\nSemua automated test StokAman berhasil dijalankan!\n";
+
+echo "\nTotal {$passed}/{$total} automated test StokAman (YUMMIOU) lulus!\n";
