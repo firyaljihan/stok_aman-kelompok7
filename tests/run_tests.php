@@ -122,6 +122,14 @@ runTest('testLowStockWarningFlag', function () use ($stockService, $testSku) {
     assertCondition($out['is_low_stock'] === true, 'Flag is_low_stock harus bernilai true saat stok <= min_stock.');
 });
 
+// Test 7: Normalisasi Input Scan Barcode/SKU (Huruf Kecil & Spasi Ekstra)
+runTest('testSkuNormalizationOnBarcodeScan', function () use ($stockService) {
+    // Sisa stok saat ini 8 -> scan dengan huruf kecil dan spasi di awal/akhir
+    $out = $stockService->recordStockOut('  ymo-kc-test-01  ', 2, 'Scan kasir lowercase');
+    assertCondition($out['sku'] === 'YMO-KC-TEST-01', 'SKU hasil scan harus dinormalisasi menjadi huruf kapital.');
+    assertCondition((int) $out['stock_after'] === 6, 'Sisa stok setelah keluar 2 harus 6.');
+});
+
 // Bersihkan data uji
 $pdo->prepare('DELETE FROM products WHERE sku = :sku')->execute(['sku' => $testSku]);
 
