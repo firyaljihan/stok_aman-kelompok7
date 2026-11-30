@@ -48,3 +48,16 @@ $testSku = 'YMO-KC-TEST-01';
 $pdo->prepare('DELETE FROM products WHERE sku = :sku')->execute(['sku' => $testSku]);
 $pdo->prepare('INSERT INTO products (sku, name, min_stock) VALUES (:sku, :name, :min)')
     ->execute(['sku' => $testSku, 'name' => 'Keychain Acrylic Yummiou Uji', 'min' => 4]);
+
+// Test 2: Aturan Bisnis 3 - Keunikan SKU / Kode Barcode
+runTest('testUniqueSkuBarcodeConstraint', function () use ($pdo, $testSku) {
+    $duplicateBlocked = false;
+    try {
+        $pdo->prepare('INSERT INTO products (sku, name, min_stock) VALUES (:sku, :name, :min)')
+            ->execute(['sku' => $testSku, 'name' => 'Keychain Duplikat', 'min' => 2]);
+    } catch (PDOException $e) {
+        $duplicateBlocked = true;
+    }
+    assertCondition($duplicateBlocked, 'Database mengizinkan SKU duplikat padahal harus unik.');
+});
+
