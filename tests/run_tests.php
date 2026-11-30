@@ -153,6 +153,25 @@ runTest('testAutomaticStockAccumulationFromBatches', function () use ($stockServ
     assertCondition((int) $in2['stock_after'] === 15, 'Stok akumulasi setelah batch 2 harus 15.');
 });
 
+// Test 9: Penolakan Transaksi untuk SKU yang Tidak Terdaftar
+runTest('testRejectUnknownProductSku', function () use ($stockService) {
+    $unknownInBlocked = false;
+    try {
+        $stockService->recordStockIn('SKU-TIDAK-ADA-999', 5, 'BATCH-GHOST');
+    } catch (RuntimeException $e) {
+        $unknownInBlocked = true;
+    }
+    assertCondition($unknownInBlocked, 'Barang masuk untuk SKU tak terdaftar harus ditolak.');
+
+    $unknownOutBlocked = false;
+    try {
+        $stockService->recordStockOut('SKU-TIDAK-ADA-999', 1);
+    } catch (RuntimeException $e) {
+        $unknownOutBlocked = true;
+    }
+    assertCondition($unknownOutBlocked, 'Barang keluar untuk SKU tak terdaftar harus ditolak.');
+});
+
 // Bersihkan data uji
 $pdo->prepare('DELETE FROM products WHERE sku = :sku')->execute(['sku' => $testSku]);
 
