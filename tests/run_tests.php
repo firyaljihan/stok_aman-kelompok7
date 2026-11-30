@@ -130,6 +130,29 @@ runTest('testSkuNormalizationOnBarcodeScan', function () use ($stockService) {
     assertCondition((int) $out['stock_after'] === 6, 'Sisa stok setelah keluar 2 harus 6.');
 });
 
+// Test 8: Akumulasi Stok Otomatis dari Beberapa Batch Masuk
+runTest('testAutomaticStockAccumulationFromBatches', function () use ($stockService, $testSku) {
+    $in1 = $stockService->recordStockIn(
+        $testSku,
+        5,
+        'YMO-BATCH-OLD',
+        8000.0,
+        'Produksi Batch Lama',
+        '2026-11-01 09:00:00'
+    );
+    assertCondition((int) $in1['stock_after'] === 5, 'Stok setelah batch 1 harus 5.');
+
+    $in2 = $stockService->recordStockIn(
+        $testSku,
+        10,
+        'YMO-BATCH-NEW',
+        8500.0,
+        'Produksi Batch Baru',
+        '2026-11-05 10:00:00'
+    );
+    assertCondition((int) $in2['stock_after'] === 15, 'Stok akumulasi setelah batch 2 harus 15.');
+});
+
 // Bersihkan data uji
 $pdo->prepare('DELETE FROM products WHERE sku = :sku')->execute(['sku' => $testSku]);
 
