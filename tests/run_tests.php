@@ -61,3 +61,26 @@ runTest('testUniqueSkuBarcodeConstraint', function () use ($pdo, $testSku) {
     assertCondition($duplicateBlocked, 'Database mengizinkan SKU duplikat padahal harus unik.');
 });
 
+// Test 3: Aturan Bisnis 2 - Akumulasi Stok Otomatis dari Transaksi Masuk
+runTest('testAutomaticStockAccumulationFromBatches', function () use ($stockService, $testSku) {
+    $in1 = $stockService->recordStockIn(
+        $testSku,
+        5,
+        'YMO-BATCH-OLD',
+        8000.0,
+        'Produksi Batch Lama',
+        '2026-11-01 09:00:00'
+    );
+    assertCondition((int) $in1['stock_after'] === 5, 'Stok setelah batch 1 harus 5.');
+
+    $in2 = $stockService->recordStockIn(
+        $testSku,
+        10,
+        'YMO-BATCH-NEW',
+        8500.0,
+        'Produksi Batch Baru',
+        '2026-11-05 10:00:00'
+    );
+    assertCondition((int) $in2['stock_after'] === 15, 'Stok akumulasi setelah batch 2 harus 15.');
+});
+
