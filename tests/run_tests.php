@@ -84,3 +84,22 @@ runTest('testAutomaticStockAccumulationFromBatches', function () use ($stockServ
     assertCondition((int) $in2['stock_after'] === 15, 'Stok akumulasi setelah batch 2 harus 15.');
 });
 
+// Test 4: Aturan Bisnis 4 - Pengeluaran Barang (Scan Kasir) Menggunakan Metode FIFO
+runTest('testFifoBatchDeductionByReceivedDate', function () use ($stockService, $testSku) {
+    $out = $stockService->recordStockOut($testSku, 7, 'Scan kasir Yummiou #001');
+    assertCondition((int) $out['stock_after'] === 8, 'Sisa stok setelah keluar 7 harus 8.');
+    assertCondition(count($out['fifo_batches']) === 2, 'Harus memotong dari 2 batch secara berurutan.');
+    assertCondition(
+        $out['fifo_batches'][0]['batch_code'] === 'YMO-BATCH-OLD'
+        && (int) $out['fifo_batches'][0]['qty_taken'] === 5
+        && (int) $out['fifo_batches'][0]['batch_remaining_after'] === 0,
+        'Batch terlama (YMO-BATCH-OLD) harus dihabiskan lebih dulu (5 unit).'
+    );
+    assertCondition(
+        $out['fifo_batches'][1]['batch_code'] === 'YMO-BATCH-NEW'
+        && (int) $out['fifo_batches'][1]['qty_taken'] === 2
+        && (int) $out['fifo_batches'][1]['batch_remaining_after'] === 8,
+        'Kekurangan 2 unit harus diambil dari batch berikutnya (YMO-BATCH-NEW).'
+    );
+});
+
