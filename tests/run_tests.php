@@ -103,3 +103,14 @@ runTest('testFifoBatchDeductionByReceivedDate', function () use ($stockService, 
     );
 });
 
+// Test 5: Aturan Bisnis 1 - Stok Tidak Boleh Negatif (Anti-Minus)
+runTest('testPreventNegativeStockOnOverScan', function () use ($stockService, $testSku) {
+    $blocked = false;
+    try {
+        $stockService->recordStockOut($testSku, 20, 'Uji scan melebihi stok');
+    } catch (RuntimeException $e) {
+        $blocked = true;
+    }
+    assertCondition($blocked, 'Transaksi keluar melebihi sisa stok (8) harus ditolak.');
+});
+
