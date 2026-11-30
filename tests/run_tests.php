@@ -172,6 +172,30 @@ runTest('testRejectUnknownProductSku', function () use ($stockService) {
     assertCondition($unknownOutBlocked, 'Barang keluar untuk SKU tak terdaftar harus ditolak.');
 });
 
+// Test 10: Pengeluaran Habis Tepat 0 & Konsistensi Kartu Stok (stock_movements)
+runTest('testExactZeroStockOutAndMovementAuditTrail', function () use ($pdo, $stockService, $testSku) {
+    // Sisa stok 3 -> keluarkan tepat 3 unit sehingga sisa 0
+    $out = $stockService->recordStockOut($testSku, 3, 'Scan kasir penghabisan stok');
+    assertCondition((int) $out['stock_after'] === 0, 'Sisa stok harus tepat 0.');
+
+    // Pastikan total IN (15) - total OUT (7 + 2 + 3 + 3 = 15) di stock_movements sinkron
+    $stmt = $pdo->prepare(
+        "SELECT
+            COALESCE(SUM(CASE WHEN movement_type = 'IN' THEN qty ELSE 0 END), 0) AS total_in,
+            COALESCE(SUM(CASE WHEN movement_type = 'OUT' THEN qty ELSE 0 END), 0) AS total_out
+         FROM stock_movements sm
+         JOIN products p ON p.id = sm.product_id
+         WHERE p.sku = :sku"
+    );
+    $stmt->execute(['sku' => $testSku]);
+    $audit = $stmt->fetch();
+
+    assertCondition(
+        (int) $audit['total_in'] === 15 && (int) $audit['total_out'] === 15,
+        'Riwayat kartu stok (IN vs OUT) harus sinkron dengan mutasi stok.'
+    );
+});
+
 // Bersihkan data uji
 $pdo->prepare('DELETE FROM products WHERE sku = :sku')->execute(['sku' => $testSku]);
 
