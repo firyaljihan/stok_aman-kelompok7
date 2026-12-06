@@ -5,6 +5,11 @@ pipeline {
         IMAGE = 'haurafiryal/stokaman'
         DOCKER_CREDENTIALS_ID = 'stokaman-dockerhub-credentials'
         TRIVY_BIN = 'C:\\Users\\FAM COMPUTINDO\\AppData\\Local\\Microsoft\\WinGet\\Packages\\AquaSecurity.Trivy_Microsoft.Winget.Source_8wekyb3d8bbwe\\trivy.exe'
+        COMPOSE_NET = 'stokaman-pipeline_default'
+        DB_HOST = 'stokaman-db'
+        DB_NAME = 'stokaman'
+        DB_USER = 'root'
+        DB_PASS = ''
     }
 
     options {
@@ -28,6 +33,15 @@ pipeline {
                 bat """
                     set DOCKER_BUILDKIT=0
                     docker build -t %IMAGE%:%BUILD_NUMBER% -t %IMAGE%:latest .
+                """
+            }
+        }
+
+        stage('Test') {
+            steps {
+                bat """
+                    docker compose up -d db
+                    docker run --rm --network %COMPOSE_NET% -e DB_HOST=%DB_HOST% -e DB_DATABASE=%DB_NAME% -e DB_USERNAME=%DB_USER% -e DB_PASSWORD=%DB_PASS% %IMAGE%:%BUILD_NUMBER% php tests/run_tests.php
                 """
             }
         }
@@ -62,6 +76,14 @@ pipeline {
                 bat """
                     docker compose pull app
                     docker compose up -d --remove-orphans
+                """
+            }
+        }
+
+        stage('Smoke Test') {
+            steps {
+                bat """
+                    curl -f http://localhost:8000/health.php || curl -f http://localhost:8000/health
                 """
             }
         }
