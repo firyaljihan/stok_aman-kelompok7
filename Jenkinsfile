@@ -38,14 +38,16 @@ pipeline {
         }
 
         stage('Test') {
-            steps {
-                bat """
-                    docker compose up -d --wait db
-                    ping -n 11 127.0.0.1 >nul
-                    docker run --rm --network %COMPOSE_NET% -e DB_HOST=%DB_HOST% -e DB_DATABASE=%DB_NAME% -e DB_USERNAME=%DB_USER% -e DB_PASSWORD=%DB_PASS% %IMAGE%:%BUILD_NUMBER% php tests/run_tests.php
-                """
-            }
+        steps {
+            bat """
+                docker compose up -d --wait db
+                ping -n 11 127.0.0.1 >nul
+                docker exec -i stokaman-db mysql -uroot -p%DB_PASS% %DB_NAME% < database/schema.sql
+                docker exec -i stokaman-db mysql -uroot -p%DB_PASS% %DB_NAME% < database/seed.sql
+                docker run --rm --network %COMPOSE_NET% -e DB_HOST=%DB_HOST% -e DB_DATABASE=%DB_NAME% -e DB_USERNAME=%DB_USER% -e DB_PASSWORD=%DB_PASS% %IMAGE%:%BUILD_NUMBER% php tests/run_tests.php
+            """
         }
+    }
 
         stage('Security Scan (Trivy)') {
             steps {
