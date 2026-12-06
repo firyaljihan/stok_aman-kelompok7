@@ -54,7 +54,7 @@ pipeline {
                 bat """
                     "%TRIVY_BIN%" image --exit-code 0 --severity HIGH,CRITICAL %IMAGE%:%BUILD_NUMBER%
                 """
-            }
+            }// Memindai image hasil build untuk kerentanan HIGH dan CRITICAL sebelum push serta deploy
         }
 
         stage('Push to Docker Hub') {
