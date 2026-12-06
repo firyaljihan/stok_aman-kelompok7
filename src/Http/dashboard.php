@@ -102,19 +102,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $categories = $pdo->query('SELECT id, name FROM categories ORDER BY name ASC')->fetchAll();
-$suppliers = $pdo->query('SELECT id, name, phone FROM suppliers ORDER BY name ASC')->fetchAll();
+$suppliers = $pdo->query('SELECT id, name, `e-commerce`, `link` FROM suppliers ORDER BY name ASC')->fetchAll();
 
 $products = $pdo->query(
     'SELECT p.id, p.sku, p.name, p.category_id, p.supplier_id, p.min_stock,
             c.name AS category_name,
             s.name AS supplier_name,
-            s.phone AS supplier_phone,
+            s.`e-commerce` AS supplier_ecommerce,
+            s.`link` AS supplier_link,
             COALESCE(SUM(sb.remaining_qty), 0) AS current_stock
      FROM products p
      LEFT JOIN categories c ON c.id = p.category_id
      LEFT JOIN suppliers s ON s.id = p.supplier_id
      LEFT JOIN stock_batches sb ON sb.product_id = p.id
-     GROUP BY p.id, p.sku, p.name, p.category_id, p.supplier_id, p.min_stock, c.name, s.name, s.phone
+     GROUP BY p.id, p.sku, p.name, p.category_id, p.supplier_id, p.min_stock, c.name, s.name, s.`e-commerce`, s.`link`
      ORDER BY p.sku ASC'
 )->fetchAll();
 
@@ -159,6 +160,8 @@ $movements = $pdo->query(
         .tag-in { color: #15803d; font-weight: 700; }
         .tag-out { color: #b91c1c; font-weight: 700; }
         .sub-info { display: block; font-size: 0.76rem; color: #64748b; margin-top: 0.2rem; }
+        .sub-info a { color: #2563eb; text-decoration: none; }
+        .sub-info a:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
@@ -256,7 +259,7 @@ $movements = $pdo->query(
                         <option value="">-- Pilih Pemasok --</option>
                         <?php foreach ($suppliers as $s): ?>
                             <option value="<?= (int) $s['id'] ?>">
-                                <?= htmlspecialchars($s['name']) ?><?= $s['phone'] ? ' (' . htmlspecialchars($s['phone']) . ')' : '' ?>
+                                <?= htmlspecialchars($s['name']) ?><?= !empty($s['e-commerce']) ? ' (' . htmlspecialchars($s['e-commerce']) . ')' : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -278,7 +281,7 @@ $movements = $pdo->query(
                         <th>SKU</th>
                         <th>Nama Produk</th>
                         <th>Kategori</th>
-                        <th>Pemasok (Kontak)</th>
+                        <th>Pemasok (Link)</th>
                         <th>Sisa Stok</th>
                         <th>Min.</th>
                         <th>Status</th>
@@ -313,8 +316,12 @@ $movements = $pdo->query(
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
-                                <?php if (!empty($p['supplier_phone'])): ?>
-                                    <span class="sub-info">📞 <?= htmlspecialchars($p['supplier_phone']) ?></span>
+                                <?php if (!empty($p['supplier_link'])): ?>
+                                    <span class="sub-info">
+                                        🔗 <a href="<?= htmlspecialchars($p['supplier_link']) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($p['supplier_link']) ?></a>
+                                    </span>
+                                <?php elseif (!empty($p['supplier_ecommerce'])): ?>
+                                    <span class="sub-info">🛒 <?= htmlspecialchars($p['supplier_ecommerce']) ?></span>
                                 <?php endif; ?>
                             </td>
                             <td><strong><?= (int) $p['current_stock'] ?></strong></td>
