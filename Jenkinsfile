@@ -2,9 +2,9 @@ pipeline {
     agent any
 
     environment {
-        IMAGE = 'haurafiryal/stokaman'
+        IMAGE = 'rizqydharmawan/stokaman'
         DOCKER_CREDENTIALS_ID = 'stokaman-dockerhub-credentials'
-        TRIVY_BIN = 'C:\\Users\\FAM COMPUTINDO\\AppData\\Local\\Microsoft\\WinGet\\Packages\\AquaSecurity.Trivy_Microsoft.Winget.Source_8wekyb3d8bbwe\\trivy.exe'
+        TRIVY_BIN = 'C:\\Users\\rizqy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\AquaSecurity.Trivy_Microsoft.Winget.Source_8wekyb3d8bbwe\\trivy.exe'
         COMPOSE_NET = 'stokaman-pipeline_default'
         DB_HOST = 'db'
         DB_NAME = 'stokaman'

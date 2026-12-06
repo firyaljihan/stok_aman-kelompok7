@@ -21,7 +21,7 @@ services:
       start_period: 60s
 
   app:
-    image: haurafiryal/stokaman:latest
+    image: rizqydharmawan/stokaman:latest
     container_name: stokaman-app
     restart: unless-stopped
     depends_on:
