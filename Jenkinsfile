@@ -9,7 +9,7 @@ pipeline {
         DB_HOST = 'stokaman-db'
         DB_NAME = 'stokaman'
         DB_USER = 'root'
-        DB_PASS = ''
+        DB_PASS = 'rootpassword'
     }
 
     options {
@@ -40,7 +40,7 @@ pipeline {
         stage('Test') {
             steps {
                 bat """
-                    docker compose up -d db
+                    docker compose up -d --wait db
                     docker run --rm --network %COMPOSE_NET% -e DB_HOST=%DB_HOST% -e DB_DATABASE=%DB_NAME% -e DB_USERNAME=%DB_USER% -e DB_PASSWORD=%DB_PASS% %IMAGE%:%BUILD_NUMBER% php tests/run_tests.php
                 """
             }
