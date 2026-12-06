@@ -88,7 +88,7 @@ pipeline {
                 bat """
                     curl -f http://localhost:8000/health.php || curl -f http://localhost:8000/health
                 """
-            }
+            }// Memastikan endpoint kesehatan aplikasi merespons setelah proses deploy
         }
 
         stage('Verify') {
