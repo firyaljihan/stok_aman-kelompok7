@@ -14,9 +14,10 @@ services:
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_PASSWORD:-rootpassword}"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
-      retries: 15
+      retries: 20
+      start_period: 60s
 
   app:
     image: haurafiryal/stokaman:latest
