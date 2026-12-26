@@ -49,12 +49,12 @@ pipeline {
                     def status = bat(
                         returnStatus: true,
                         script: """
-                            set TRIVY_REPORT=
-                            "%TRIVY_BIN%" image --severity HIGH,CRITICAL --exit-code 1 --format table "${IMAGE_NAME}:${BUILD_NUMBER}" > "%TRIVY_REPORT%" 2>&1
+                            set "REPORT_FILE=trivy-report-build-${BUILD_NUMBER}.txt"
+                            "%TRIVY_BIN%" image --severity HIGH,CRITICAL --exit-code 1 --format table "${IMAGE_NAME}:${BUILD_NUMBER}" > "%REPORT_FILE%" 2>&1
                         """
                     )
                     if (status != 0) {
-                        unstable("WARNING: Trivy menemukan kerentanan HIGH/CRITICAL atau gagal scan pada ${IMAGE_NAME}:${BUILD_NUMBER}. Cek artefak ${TRIVY_REPORT}.")
+                        unstable("WARNING: Trivy menemukan kerentanan HIGH/CRITICAL atau gagal scan pada ${IMAGE_NAME}:${BUILD_NUMBER}. Cek artefak trivy-report-build-${BUILD_NUMBER}.txt.")
                     }
                 }
             }
