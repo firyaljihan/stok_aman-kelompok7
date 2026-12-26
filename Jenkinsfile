@@ -4,12 +4,13 @@ pipeline {
     environment {
         IMAGE = 'rizqydharmawan/stokaman'
         DOCKER_CREDENTIALS_ID = 'stokaman-dockerhub-credentials'
+        DB_PASS_CREDENTIALS_ID = 'stokaman-db-password'
         TRIVY_BIN = 'C:\\Users\\rizqy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\AquaSecurity.Trivy_Microsoft.Winget.Source_8wekyb3d8bbwe\\trivy.exe'
         COMPOSE_NET = 'stokaman-pipeline_default'
         DB_HOST = 'db'
         DB_NAME = 'stokaman'
         DB_USER = 'root'
-        DB_PASS = 'rootpassword'
+        TRIVY_REPORT = "trivy-report-build-${BUILD_NUMBER}.txt"
     }
 
     options {
@@ -38,23 +39,33 @@ pipeline {
         }
 
         stage('Test') {
-        steps {
-            bat """
-                docker compose up -d --wait db
-                ping -n 11 127.0.0.1 >nul
-                docker exec -i stokaman-db mysql -uroot -p%DB_PASS% %DB_NAME% < database/schema.sql
-                docker exec -i stokaman-db mysql -uroot -p%DB_PASS% %DB_NAME% < database/seed.sql
-                docker run --rm --network %COMPOSE_NET% -e DB_HOST=%DB_HOST% -e DB_DATABASE=%DB_NAME% -e DB_USERNAME=%DB_USER% -e DB_PASSWORD=%DB_PASS% %IMAGE%:%BUILD_NUMBER% php tests/run_tests.php
-            """
+            steps {
+                withCredentials([string(credentialsId: "${DB_PASS_CREDENTIALS_ID}", variable: 'DB_PASS')]) {
+                    bat """
+                        docker compose up -d --wait db
+                        ping -n 11 127.0.0.1 >nul
+                        docker exec -i -e MYSQL_PWD=%DB_PASS% stokaman-db mysql -u%DB_USER% %DB_NAME% < database/schema.sql
+                        docker exec -i -e MYSQL_PWD=%DB_PASS% stokaman-db mysql -u%DB_USER% %DB_NAME% < database/seed.sql
+                        docker run --rm --network %COMPOSE_NET% -e DB_HOST=%DB_HOST% -e DB_DATABASE=%DB_NAME% -e DB_USERNAME=%DB_USER% -e DB_PASSWORD=%DB_PASS% %IMAGE%:%BUILD_NUMBER% php tests/run_tests.php
+                    """
+                }
+            }
         }
-    }
 
         stage('Security Scan (Trivy)') {
             steps {
-                bat """
-                    "%TRIVY_BIN%" image --exit-code 0 --severity HIGH,CRITICAL %IMAGE%:%BUILD_NUMBER%
-                """
-            }// Memindai image hasil build untuk kerentanan HIGH dan CRITICAL sebelum push serta deploy
+                script {
+                    def status = bat(
+                        returnStatus: true,
+                        script: """
+                            "%TRIVY_BIN%" image --severity HIGH,CRITICAL --exit-code 1 --format table --output "%TRIVY_REPORT%" %IMAGE%:%BUILD_NUMBER%
+                        """
+                    )
+                    if (status != 0) {
+                        unstable("Trivy menemukan kerentanan HIGH/CRITICAL pada ${env.IMAGE}:${env.BUILD_NUMBER}. Cek artefak ${env.TRIVY_REPORT}.")
+                    }
+                }
+            }
         }
 
         stage('Push to Docker Hub') {
@@ -88,7 +99,7 @@ pipeline {
                 bat """
                     curl -f http://localhost:8000/health.php || curl -f http://localhost:8000/health
                 """
-            }// Memastikan endpoint kesehatan aplikasi merespons setelah proses deploy
+            }
         }
 
         stage('Verify') {
@@ -102,10 +113,14 @@ pipeline {
 
     post {
         always {
+            archiveArtifacts artifacts: 'trivy-report-build-*.txt', allowEmptyArchive: true
             bat "docker logout || exit 0"
         }
         success {
             echo "Pipeline StokAman build #${BUILD_NUMBER} berhasil!"
+        }
+        unstable {
+            echo "Pipeline StokAman build #${BUILD_NUMBER} UNSTABLE (ada temuan security scan / quality gate)."
         }
         failure {
             echo "Pipeline StokAman build #${BUILD_NUMBER} gagal. Cek log tiap stage."
