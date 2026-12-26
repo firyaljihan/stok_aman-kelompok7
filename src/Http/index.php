@@ -59,7 +59,7 @@ try {
     </header>
 
     <section class="hero">
-        <h1>Kontrol Stok Gudang UMKM Tanpa Selisih</h1>
+        <h1>Kontrol Stok Gudang Yummiou v1.1</h1>
         <p>Pencatatan stok masuk berbasis batch dan pengeluaran barang cepat via scan kode SKU dengan metode <strong>FIFO (First-In, First-Out)</strong> otomatis.</p>
     </section>
 
@@ -92,7 +92,9 @@ try {
                                 <td><?= $stock ?></td>
                                 <td><?= $min ?></td>
                                 <td>
-                                    <?php if ($isLow): ?>
+                                    <?php if ($stock === 0): ?>
+                                        <span class="badge-low">Habis</span>
+                                    <?php elseif ($isLow): ?>
                                         <span class="badge-low">Stok Menipis</span>
                                     <?php else: ?>
                                         <span class="badge-ok">Aman</span>

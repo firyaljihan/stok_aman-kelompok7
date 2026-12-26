@@ -25,6 +25,11 @@ class Database
             PDO::ATTR_EMULATE_PREPARES => false,
         ];
 
+        $sslCa = getenv('DB_SSL_CA');
+        if ($sslCa) {
+            $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+        }
+
         try {
             return new PDO($dsn, $username, $password, $options);
         } catch (PDOException $e) {
