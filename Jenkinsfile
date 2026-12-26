@@ -49,6 +49,7 @@ pipeline {
                     def status = bat(
                         returnStatus: true,
                         script: """
+                            set TRIVY_REPORT=
                             "%TRIVY_BIN%" image --severity HIGH,CRITICAL --exit-code 1 --format table "${IMAGE_NAME}:${BUILD_NUMBER}" > "%TRIVY_REPORT%" 2>&1
                         """
                     )
