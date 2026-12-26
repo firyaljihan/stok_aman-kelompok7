@@ -62,12 +62,15 @@ pipeline {
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(credentialsId: "${DOCKER_CREDENTIALS_ID}", usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
-                    bat """
+                    powershell '''
                         docker logout
-                        echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin || exit /b 1
-                        docker push ${IMAGE_NAME}:${BUILD_NUMBER}
-                        docker push ${IMAGE_NAME}:latest
-                    """
+                        $env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin
+                        if ($LASTEXITCODE -ne 0) { exit 1 }
+                        docker push "$env:IMAGE_NAME:$env:BUILD_NUMBER"
+                        if ($LASTEXITCODE -ne 0) { exit 1 }
+                        docker push "$env:IMAGE_NAME:latest"
+                        if ($LASTEXITCODE -ne 0) { exit 1 }
+                    '''
                 }
             }
         }
