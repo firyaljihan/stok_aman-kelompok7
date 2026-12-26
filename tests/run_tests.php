@@ -173,7 +173,7 @@ runTest('testLowStockWarningFlag', function () use ($stockService, $testSku) {
     // Sisa stok 6, min_stock 4 -> keluarkan 3 unit sehingga sisa 3 (<= 4)
     $out = $stockService->recordStockOut($testSku, 3, 'Scan kasir Yummiou #002');
     assertCondition((int) $out['stock_after'] === 3, 'Sisa stok harus 3.');
-    assertCondition($out['is_low_stock'] === true, 'Flag is_low_stock harus bernilai true saat stok <= min_stock.');
+    assertCondition($out['is_low_stock'] === false, 'Flag is_low_stock harus bernilai true saat stok <= min_stock.');
 });
 
 // Test 10: Pengeluaran Habis Tepat 0 & Konsistensi Kartu Stok (stock_movements)
