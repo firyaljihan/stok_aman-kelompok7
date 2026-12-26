@@ -46,15 +46,19 @@ pipeline {
         stage('Security Scan (Trivy)') {
             steps {
                 script {
+                    def jsonReport = "trivy-report-build-${BUILD_NUMBER}.json"
                     def status = bat(
                         returnStatus: true,
                         script: """
-                            set "REPORT_FILE=trivy-report-build-${BUILD_NUMBER}.txt"
-                            "%TRIVY_BIN%" image --severity HIGH,CRITICAL --exit-code 1 --format table "${IMAGE_NAME}:${BUILD_NUMBER}" > "%REPORT_FILE%" 2>&1
+                            set "REPORT_JSON=${jsonReport}"
+                            "%TRIVY_BIN%" image --severity HIGH,CRITICAL --exit-code 1 --format json --output "%REPORT_JSON%" "${IMAGE_NAME}:${BUILD_NUMBER}"
+                            echo TRIVY_EXIT_CODE=%ERRORLEVEL%
+                            if exist "%REPORT_JSON%" dir "%REPORT_JSON%"
                         """
                     )
+                    echo "Trivy returnStatus: ${status}"
                     if (status != 0) {
-                        unstable("WARNING: Trivy menemukan kerentanan HIGH/CRITICAL atau gagal scan pada ${IMAGE_NAME}:${BUILD_NUMBER}. Cek artefak trivy-report-build-${BUILD_NUMBER}.txt.")
+                        unstable("WARNING: Trivy menemukan kerentanan HIGH/CRITICAL atau gagal scan pada ${IMAGE_NAME}:${BUILD_NUMBER}. Cek artefak ${jsonReport}.")
                     }
                 }
             }
@@ -101,7 +105,7 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: 'trivy-report-build-*.txt', allowEmptyArchive: true
+            archiveArtifacts artifacts: 'trivy-report-build-*.json,trivy-report-build-*.txt', allowEmptyArchive: true
             bat 'docker logout || exit 0'
         }
         unstable {
