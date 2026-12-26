@@ -59,7 +59,7 @@ try {
     </header>
 
     <section class="hero">
-        <h1>Kontrol Stok Gudang Yummiou v1.1</h1>
+        <h1>Kontrol Stok Gudang Yummiou v1.2</h1>
         <p>Pencatatan stok masuk berbasis batch dan pengeluaran barang cepat via scan kode SKU dengan metode <strong>FIFO (First-In, First-Out)</strong> otomatis.</p>
     </section>
 
