@@ -31,7 +31,7 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>StokAman — Inventori Gudang UMKM</title>
+    <title>StokAman — Inventori Gudang Yummiou</title>
     <style>
         body { font-family: system-ui, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
         header { background: #0f172a; color: #fff; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
