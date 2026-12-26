@@ -52,8 +52,10 @@ pipeline {
                             set TRIVY_REPORT=
                             set "REPORT_JSON=${jsonReport}"
                             powershell -NoProfile -Command "Remove-Item Env:TRIVY_REPORT -ErrorAction SilentlyContinue; & '${TRIVY_BIN}' image --severity HIGH,CRITICAL --exit-code 1 --format json --output '${jsonReport}' '${IMAGE_NAME}:${BUILD_NUMBER}'"
-                            echo TRIVY_EXIT_CODE=%ERRORLEVEL%
+                            set "TRIVY_EXIT_CODE=%ERRORLEVEL%"
+                            echo TRIVY_EXIT_CODE=%TRIVY_EXIT_CODE%
                             if exist "%REPORT_JSON%" dir "%REPORT_JSON%"
+                            exit /b %TRIVY_EXIT_CODE%
                         """
                     )
                     echo "Trivy returnStatus: ${status}"
