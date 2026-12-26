@@ -6,7 +6,6 @@ pipeline {
         DB_PASS_CREDENTIALS_ID = 'stokaman-db-password'
         DOCKER_CREDENTIALS_ID  = 'stokaman-dockerhub-credentials'
         TRIVY_BIN              = 'C:\\Users\\rizqy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\AquaSecurity.Trivy_Microsoft.Winget.Source_8wekyb3d8bbwe\\trivy.exe'
-        TRIVY_REPORT           = "trivy-report-build-${env.BUILD_NUMBER}.txt"
     }
 
     options {
@@ -50,8 +49,9 @@ pipeline {
                     def status = bat(
                         returnStatus: true,
                         script: """
+                            set TRIVY_REPORT=
                             set "REPORT_JSON=${jsonReport}"
-                            "%TRIVY_BIN%" image --severity HIGH,CRITICAL --exit-code 1 --format json --output "%REPORT_JSON%" "${IMAGE_NAME}:${BUILD_NUMBER}"
+                            powershell -NoProfile -Command "Remove-Item Env:TRIVY_REPORT -ErrorAction SilentlyContinue; & '${TRIVY_BIN}' image --severity HIGH,CRITICAL --exit-code 1 --format json --output '${jsonReport}' '${IMAGE_NAME}:${BUILD_NUMBER}'"
                             echo TRIVY_EXIT_CODE=%ERRORLEVEL%
                             if exist "%REPORT_JSON%" dir "%REPORT_JSON%"
                         """
@@ -105,7 +105,7 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: 'trivy-report-build-*.json,trivy-report-build-*.txt', allowEmptyArchive: true
+            archiveArtifacts artifacts: "trivy-report-build-${BUILD_NUMBER}.json,trivy-report-build-*.json,trivy-report-build-*.txt", allowEmptyArchive: true
             bat 'docker logout || exit 0'
         }
         unstable {
